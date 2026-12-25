@@ -1,0 +1,35 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AyaPaisa counter</title><style>
+body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#F5F6FA;color:#111827;padding:16px;text-align:center}
+.c{background:#fff;border-radius:18px;padding:28px 16px;margin:14px 0}#amt{font-size:56px;font-weight:700;color:#132A4A}
+button{font-size:20px;font-weight:700;border:0;border-radius:16px;background:#132A4A;color:#fff;padding:18px;width:100%}
+#list{white-space:pre-line;text-align:left;line-height:1.8}.f{background:#FFF3CD!important}</style></head><body>
+<h2>AyaPaisa counter</h2><button id="go">Tap to start voice alerts</button>
+<div class="c" id="box"><div id="w">Waiting for payment</div><div id="amt">Rs --</div></div>
+<div id="st">Not started</div><div class="c" id="list">No payments yet</div>
+<p>Keep this page open and the screen on.</p>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+var key=new URLSearchParams(location.search).get('c')||'',hist=[],live=false,started=false;
+function $(i){return document.getElementById(i)}
+function speak(e){var s=window.speechSynthesis;if(!s){return}
+ var ur=s.getVoices().filter(function(v){return v.lang.indexOf('ur')===0})[0];
+ var t=ur?(e.s?e.s+' پر '+e.a+' روپے وصول ہوئے':'آپ کو '+e.a+' روپے موصول ہوئے'):e.a+' rupees received'+(e.s?' at '+e.s:'');
+ var u=new SpeechSynthesisUtterance(t);if(ur){u.voice=ur;u.lang=ur.lang}s.speak(u)}
+$('go').onclick=function(){if(started)return;if(!/^[0-9a-f]{32,}$/.test(key)){$('st').textContent='This link is not complete. Ask the owner for a new one.';return}
+ started=true;this.style.display='none';window.speechSynthesis&&speechSynthesis.speak(new SpeechSynthesisUtterance(' '));$('st').textContent='Connecting...';
+ firebase.initializeApp({apiKey:'AIzaSyCt03VlKFnX6zc-LzvehNaIiwMtmIRPXWQ',authDomain:'ayapaisa-cc403.firebaseapp.com',
+  projectId:'ayapaisa-cc403',appId:'1:460046545938:web:c97b0b7404867cd22b94cb'});
+ function err(e){$('st').textContent='Not connected: '+(e.code||e.message)}
+ firebase.auth().signInAnonymously().then(function(){
+  firebase.firestore().collection('links').doc(key).collection('events').orderBy('t').limitToLast(5)
+  .onSnapshot({includeMetadataChanges:true},function(q){
+   $('st').textContent=q.metadata.fromCache?'Waiting for internet...':'Connected';
+   if(!live){if(!q.metadata.fromCache)live=true;return}
+   q.docChanges().forEach(function(c){if(c.type!=='added')return;var e=c.doc.data();
+    $('w').textContent=(e.test?'TEST - ':'Received via ')+e.w;$('amt').textContent='Rs '+e.a;$('box').className='c f';
+    hist.unshift(new Date().toTimeString().slice(0,5)+'   '+e.w+'   Rs '+e.a+(e.test?'  (TEST)':''));
+    $('list').textContent=hist.slice(0,20).join('\n');speak(e)})},err)}).catch(err)};
+</script></body></html>
