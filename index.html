@@ -20,7 +20,8 @@ button{font:700 17px/1 inherit;font-family:inherit;border:0;border-radius:16px;p
 <main class="w"><button id="go">Tap to start voice alerts</button>
 <section class="card hero" id="box"><p class="lab">Latest received payment</p><div id="amt">Rs &mdash;</div><div id="w">Waiting for the first payment</div></section>
 <h2>Recent payments on this counter</h2><div id="list"><div class="card note">New payments will be listed here, newest first.</div></div>
-<button id="off">Unlink / Switch owner</button><p class="note">Keep this page open and the screen on.<br>iPhone: Settings &gt; Display &amp; Brightness &gt; Auto-Lock &gt; Never.</p></main>
+<button id="off">Unlink / Switch owner</button><button id="voiceTestBtn" type="button">Enable &amp; Test Voice</button>
+<div id="voiceStatus" style="font-size: 13px; color: #555; margin-top: 6px;"></div><p class="note">Keep this page open and the screen on.<br>iPhone: Settings &gt; Display &amp; Brightness &gt; Auto-Lock &gt; Never.</p></main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -81,4 +82,33 @@ window.addEventListener('offline',function(){status('Offline \u2014 alerts pause
 $('off').onclick=function(){if(!confirm('Unlink this screen from the shop?'))return;stop();
  function done(){try{['ayKey',store+'hist',store+'seen',store+'since'].forEach(function(k){localStorage.removeItem(k)})}catch(e){}location.href=location.pathname}
  if(dev)dev.delete().then(done,done);else done()};
+</script><script>
+  function playBeep() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.value = 0.15;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => {
+        osc.stop();
+        ctx.close();
+      }, 250);
+    } catch (_) {}
+  }
+
+  document.getElementById("voiceTestBtn")?.addEventListener("click", () => {
+    playBeep();
+    if (typeof speak === "function") {
+      speak({ a: 1, s: "Test", test: true });
+    }
+    const statusEl = document.getElementById("voiceStatus");
+    if (statusEl) statusEl.textContent = "Voice unlocked for this tab.";
+  });
 </script></body></html>
