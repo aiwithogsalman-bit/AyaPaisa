@@ -1,35 +1,84 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AyaPaisa counter</title><style>
-body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#F5F6FA;color:#111827;padding:16px;text-align:center}
-.c{background:#fff;border-radius:18px;padding:28px 16px;margin:14px 0}#amt{font-size:56px;font-weight:700;color:#132A4A}
-button{font-size:20px;font-weight:700;border:0;border-radius:16px;background:#132A4A;color:#fff;padding:18px;width:100%}
-#list{white-space:pre-line;text-align:left;line-height:1.8}.f{background:#FFF3CD!important}</style></head><body>
-<h2>AyaPaisa counter</h2><button id="go">Tap to start voice alerts</button>
-<div class="c" id="box"><div id="w">Waiting for payment</div><div id="amt">Rs --</div></div>
-<div id="st">Not started</div><div class="c" id="list">No payments yet</div>
-<p>Keep this page open and the screen on.</p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#132A4A"><title>AyaPaisa counter</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#F5F6FA;color:#111827}
+header{background:linear-gradient(135deg,#132A4A,#1F3F6E);color:#fff;border-radius:0 0 28px 28px;padding:20px}
+.w{max-width:560px;margin:0 auto}.row{display:flex;align-items:center;gap:12px}
+.logo{width:48px;height:48px;border-radius:14px;background:#fff;color:#132A4A;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;flex:none}
+h1{font-size:19px;margin:0}header small{color:#B6C2D9}
+#st{display:inline-block;margin-top:14px;padding:8px 14px;border-radius:18px;font-size:13px;font-weight:700;background:#FDECEC;color:#B91C1C}
+#st.ok{background:#E8F6EC;color:#166534}main{padding:4px 16px 32px}
+.card{background:#fff;border-radius:18px;padding:18px;margin-top:14px;box-shadow:0 2px 10px rgba(19,42,74,.07)}
+.hero{text-align:center;padding:30px 16px}.lab{font-size:12px;font-weight:700;letter-spacing:.06em;color:#6B7280;text-transform:uppercase;margin:0}
+#amt{font-size:58px;font-weight:800;color:#132A4A;margin:6px 0}#w{color:#6B7280;font-size:14px}.flash{background:#FFF8E1}
+h2{font-size:13px;color:#6B7280;margin:22px 2px 0;text-transform:uppercase}
+.p{display:flex;align-items:center;gap:12px}.dot{width:34px;height:34px;border-radius:17px;background:#132A4A;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.p div.m{flex:1;font-size:14px}.p small{display:block;color:#6B7280}.p b{color:#15803D}
+button{font:700 17px/1 inherit;font-family:inherit;border:0;border-radius:16px;padding:17px;width:100%;margin-top:14px;cursor:pointer}
+#go{background:#F5B301;color:#132A4A}#off{background:#fff;color:#B91C1C;border:1px solid #F1C4C4}.note{font-size:13px;color:#6B7280;text-align:center}
+</style></head><body>
+<header><div class="w"><div class="row"><div class="logo">Rs</div><div><h1 id="shop">AyaPaisa counter</h1><small id="sub">Counter screen</small></div></div><div id="st">Not started</div></div></header>
+<main class="w"><button id="go">Tap to start voice alerts</button>
+<section class="card hero" id="box"><p class="lab">Latest received payment</p><div id="amt">Rs &mdash;</div><div id="w">Waiting for the first payment</div></section>
+<h2>Recent payments on this counter</h2><div id="list"><div class="card note">New payments will be listed here, newest first.</div></div>
+<button id="off">Unlink / Switch owner</button><p class="note">Keep this page open and the screen on.<br>iPhone: Settings &gt; Display &amp; Brightness &gt; Auto-Lock &gt; Never.</p></main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
-var key=new URLSearchParams(location.search).get('c')||'',hist=[],live=false,started=false;
 function $(i){return document.getElementById(i)}
-function speak(e){var s=window.speechSynthesis;if(!s){return}
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+function keep(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function status(t,ok){$('st').textContent=t;$('st').className=ok?'ok':''}
+function label(n){if(n){$('shop').textContent=n;$('sub').textContent='Counter linked to this shop'}}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function when(t){return new Date(t).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+function draw(){if(!hist.length)return;var l=hist[0];$('amt').textContent='Rs '+l.a;$('w').textContent=(l.test?'TEST · ':'')+l.w+' · '+when(l.at);
+ $('list').textContent='';hist.forEach(function(e){var c=el('div','card p'),m=el('div','m',e.w+(e.test?' (test)':''));m.appendChild(el('small','',when(e.at)));
+ c.appendChild(el('div','dot',(e.w||'?').charAt(0)));c.appendChild(m);c.appendChild(el('b','','+ Rs '+e.a));$('list').appendChild(c)})}
+function add(e){var id=e.at+(e.test?'t':'');if(seen.indexOf(id)>=0)return false;seen.unshift(id);seen.length=Math.min(seen.length,100);
+ hist.unshift({w:e.w,a:e.a,at:e.at,test:e.test});hist.length=Math.min(hist.length,20);keep(store+'seen',seen);keep(store+'hist',hist);draw();
+ $('box').className='card hero flash';return true}
+var key=new URLSearchParams(location.search).get('c')||load('ayKey','');
+var store='ay'+key,hist=load(store+'hist',[]),seen=load(store+'seen',[]),since=load(store+'since',0),started=false,stops=[],beat=null,db,dev;
+var valid=/^[0-9a-f]{32,}$/.test(key);
+draw();
+if(!valid){status('No shop link. Ask the owner for a new link.');$('go').style.display='none';$('off').style.display='none'}
+else keep('ayKey',key);
+function speak(e){var s=window.speechSynthesis;if(!s)return;
  var ur=s.getVoices().filter(function(v){return v.lang.indexOf('ur')===0})[0];
  var t=ur?(e.s?e.s+' پر '+e.a+' روپے وصول ہوئے':'آپ کو '+e.a+' روپے موصول ہوئے'):e.a+' rupees received'+(e.s?' at '+e.s:'');
- var u=new SpeechSynthesisUtterance(t);if(ur){u.voice=ur;u.lang=ur.lang}s.speak(u)}
-$('go').onclick=function(){if(started)return;if(!/^[0-9a-f]{32,}$/.test(key)){$('st').textContent='This link is not complete. Ask the owner for a new one.';return}
- started=true;this.style.display='none';window.speechSynthesis&&speechSynthesis.speak(new SpeechSynthesisUtterance(' '));$('st').textContent='Connecting...';
+ var u=new SpeechSynthesisUtterance(t+(e.test?(ur?'۔ یہ صرف ٹیسٹ ہے':'. This is only a test.'):''));if(ur){u.voice=ur;u.lang=ur.lang}s.speak(u)}
+function stop(){stops.splice(0).forEach(function(f){f()});clearInterval(beat)}
+function removed(){stop();status('Removed by the owner. Tap Unlink / Switch owner.')}
+function connect(){
+ var link=db.collection('links').doc(key);dev=link.collection('devices').doc(firebase.auth().currentUser.uid);
+ var name=/iPhone|iPad/.test(navigator.userAgent)?'iPhone (web)':'Web browser';
+ function go(){
+  stops.push(link.onSnapshot(function(s){var o=s.data();if(!o)return;label(o.shop);if(o.active===false)removed()}));
+  stops.push(dev.onSnapshot(function(s){var o=s.data();if(o&&o.revoked)removed()}));
+  if(!since){since=Date.now()-60000;keep(store+'since',since)}
+  stops.push(link.collection('events').where('t','>',firebase.firestore.Timestamp.fromMillis(since)).orderBy('t')
+   .onSnapshot({includeMetadataChanges:true},function(q){
+    if(q.metadata.fromCache)status('Offline \u2014 alerts paused');else status('Connected',true);
+    q.docChanges().forEach(function(c){if(c.type!=='added')return;var e=c.doc.data(),t=e.t?e.t.toMillis():0;
+     if(t>since){since=t;keep(store+'since',since)}
+     dev.update({seen:firebase.firestore.FieldValue.serverTimestamp(),ack:e.at}).catch(function(){});
+     if(add(e))speak(e)})},removed));
+  beat=setInterval(function(){dev.update({seen:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){})},300000)}
+ dev.get().then(function(s){var now=firebase.firestore.FieldValue.serverTimestamp();
+  return (s.exists?dev.update({seen:now,name:name}):dev.set({name:name,seen:now,revoked:false,ack:0})).then(go)})
+ .catch(function(e){if(e.code==='permission-denied')status('Ask the owner to tap "Add a counter", then reload this page.');
+  else{status('Offline \u2014 alerts paused');setTimeout(connect,8000)}})}
+$('go').onclick=function(){if(started)return;
+ if(!window.firebase){status('Offline \u2014 alerts paused. Reload when you have internet.');return}
+ started=true;this.style.display='none';if(window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(' '));status('Connecting...');
  firebase.initializeApp({apiKey:'AIzaSyCt03VlKFnX6zc-LzvehNaIiwMtmIRPXWQ',authDomain:'ayapaisa-cc403.firebaseapp.com',
   projectId:'ayapaisa-cc403',appId:'1:460046545938:web:c97b0b7404867cd22b94cb'});
- function err(e){$('st').textContent='Not connected: '+(e.code||e.message)}
- firebase.auth().signInAnonymously().then(function(){
-  firebase.firestore().collection('links').doc(key).collection('events').orderBy('t').limitToLast(5)
-  .onSnapshot({includeMetadataChanges:true},function(q){
-   $('st').textContent=q.metadata.fromCache?'Waiting for internet...':'Connected';
-   if(!live){if(!q.metadata.fromCache)live=true;return}
-   q.docChanges().forEach(function(c){if(c.type!=='added')return;var e=c.doc.data();
-    $('w').textContent=(e.test?'TEST - ':'Received via ')+e.w;$('amt').textContent='Rs '+e.a;$('box').className='c f';
-    hist.unshift(new Date().toTimeString().slice(0,5)+'   '+e.w+'   Rs '+e.a+(e.test?'  (TEST)':''));
-    $('list').textContent=hist.slice(0,20).join('\n');speak(e)})},err)}).catch(err)};
+ db=firebase.firestore();
+ var off=firebase.auth().onAuthStateChanged(function(u){if(!u){firebase.auth().signInAnonymously().catch(function(e){
+   status('Not connected: '+e.code);started=false;$('go').style.display=''});return}off();connect()})};
+window.addEventListener('offline',function(){status('Offline \u2014 alerts paused')});
+$('off').onclick=function(){if(!confirm('Unlink this screen from the shop?'))return;stop();
+ function done(){try{['ayKey',store+'hist',store+'seen',store+'since'].forEach(function(k){localStorage.removeItem(k)})}catch(e){}location.href=location.pathname}
+ if(dev)dev.delete().then(done,done);else done()};
 </script></body></html>
